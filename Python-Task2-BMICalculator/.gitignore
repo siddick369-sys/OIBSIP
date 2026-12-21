@@ -1,0 +1,36 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python caches & coverage artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local UI configuration
+config/settings.json
+
+# Local runtime user database and safety backups (may contain personal measurements)
+data/*.db
+data/*.sqlite
+data/*.sqlite3
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+data/safety_backups/
+*.db-wal
+*.db-shm
+
+# Logs & OS temporary files
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db

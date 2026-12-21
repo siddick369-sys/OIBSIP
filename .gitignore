@@ -1,0 +1,8 @@
+# Internal pre-publication / cleanup / integration reports (local only)
+BMI_P3_CLEANUP_REPORT.md
+BMI_P3_1_FINAL_PREPUBLICATION_REPORT.md
+OIBSIP_REPOSITORY_INTEGRATION_REPORT.md
+
+# OS / Editor
+.DS_Store
+Thumbs.db
