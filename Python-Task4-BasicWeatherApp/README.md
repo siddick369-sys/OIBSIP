@@ -38,21 +38,35 @@ A modern, keyless, bilingual (EN/FR) Windows desktop weather application built w
 
 ```text
 Python-Task4-BasicWeatherApp/
-├── app.py                  # Entry point (Windows DPI-aware)
-├── requirements.txt        # Runtime dependency (requests)
+├── app.py                        # Entry point (GUI & --background-check / --daily-bulletin)
+├── requirements.txt              # Runtime dependency (requests)
+├── basic_weather_app.spec        # PyInstaller build specification
 ├── weather_app/
-│   ├── models.py           # Validated dataclasses & domain exceptions
-│   ├── weather_codes.py    # WMO Code Table 4677 (EN/FR + symbols)
-│   ├── units.py            # Celsius/Fahrenheit & km/h/mph conversions
-│   ├── api_client.py       # OpenMeteoClient (10s timeout, error mapping)
-│   ├── weather_service.py  # Geocoding & 5-day forecast orchestration
-│   ├── config.py           # Atomic JSON config in %LOCALAPPDATA%
+│   ├── models.py                 # Validated dataclasses & domain exceptions
+│   ├── weather_codes.py          # WMO Code Table 4677 (EN/FR + symbols)
+│   ├── units.py                  # Celsius/Fahrenheit & km/h/mph conversions
+│   ├── api_client.py             # OpenMeteoClient (10s timeout, error mapping)
+│   ├── weather_service.py        # Geocoding & 5-day forecast orchestration
+│   ├── config.py                 # Atomic JSON config in %LOCALAPPDATA%\BasicWeatherApp
+│   ├── notifications/
+│   │   ├── rules.py              # Indicative unusual weather rules & daily bulletin
+│   │   ├── state.py              # Anti-spam deduplication & daily state persistence
+│   │   ├── notifier.py           # Windows 10/11 WinRT Toast sender
+│   │   ├── scheduler.py          # User-level Windows Task Scheduler integration
+│   │   └── runner.py             # Headless background check runner
 │   └── ui/
-│       ├── theme.py        # Light & Dark ttk palettes
-│       └── main_window.py  # MainWindow + non-blocking worker queue
-├── tests/                  # Offline unittest suite (36 tests)
-├── screenshots/final/      # Real Windows application screenshots
-└── docs/                   # P0–P3 engineering, audit & test reports
+│       ├── theme.py              # Light & Dark ttk palettes
+│       └── main_window.py        # MainWindow + non-blocking worker queue
+├── installer/
+│   ├── BasicWeatherApp.iss       # Inno Setup 6 installer script (zero warnings)
+│   ├── install_user.ps1          # User-level PowerShell installer
+│   └── uninstall_user.ps1        # Clean uninstaller (removes scheduled tasks)
+├── release/
+│   ├── RELEASE_NOTES.md
+│   └── checksums.sha256
+├── tests/                        # Offline unittest suite (50 tests)
+├── screenshots/final/            # Real Windows application screenshots
+└── docs/                         # P0–P4.3 engineering, audit & certification reports
 ```
 
 ---
@@ -79,6 +93,18 @@ python app.py
 ```powershell
 python -m unittest discover -s tests -v
 ```
+
+### Windows Notifications & Background Mode
+- Click **🔔 Alerts** in the header to enable Windows Toast notifications, unusual weather alerts, the daily **11:00** local bulletin, and background execution via Windows Task Scheduler (`BasicWeatherApp_Alerts` & `BasicWeatherApp_DailyBulletin`, user-level, no admin required).
+- Preferences and notification deduplication state are stored locally under `%LOCALAPPDATA%\BasicWeatherApp\`.
+- Note: Unusual weather alerts are indicative local threshold detections, **not** official meteorological authority warnings.
+
+### Windows Packaging & Installer
+- **PyInstaller `.exe`:**
+  ```powershell
+  pyinstaller --noconfirm --clean basic_weather_app.spec
+  ```
+- **Inno Setup 6 Installer:** Compile `installer\BasicWeatherApp.iss` with `ISCC.exe` to generate `dist\BasicWeatherApp-Setup-2.0.0.exe` (user-level install to `%LOCALAPPDATA%\Programs\BasicWeatherApp`, clean uninstall removes scheduled tasks while preserving user config).
 
 ---
 

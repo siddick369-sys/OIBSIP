@@ -23,5 +23,5 @@ Name: "{group}\Uninstall Basic Weather App"; Filename: "{uninstallexe}"
 Filename: "{app}\BasicWeatherApp.exe"; Description: "Launch Basic Weather App"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-Filename: "schtasks.exe"; Parameters: "/Delete /F /TN BasicWeatherApp_Alerts"; Flags: runhidden
-Filename: "schtasks.exe"; Parameters: "/Delete /F /TN BasicWeatherApp_DailyBulletin"; Flags: runhidden
+Filename: "schtasks.exe"; Parameters: "/Delete /F /TN BasicWeatherApp_Alerts"; Flags: runhidden; RunOnceId: "DeleteAlertsTask"
+Filename: "schtasks.exe"; Parameters: "/Delete /F /TN BasicWeatherApp_DailyBulletin"; Flags: runhidden; RunOnceId: "DeleteDailyBulletinTask"

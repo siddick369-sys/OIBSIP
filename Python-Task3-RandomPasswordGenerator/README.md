@@ -12,7 +12,7 @@
 
 ## 1. Présentation du projet
 
-Application de bureau Windows 11 développée en Python (bibliothèque standard uniquement) pour générer des mots de passe aléatoires de manière cryptographiquement sécurisée, évaluer leur robustesse théorique et gérer un historique temporaire en mémoire vive.
+Application de bureau Windows 11 développée en Python 3.11 avec `Tkinter` et `cryptography` pour générer des mots de passe aléatoires de manière cryptographiquement sécurisée, évaluer leur robustesse théorique, protéger l'accès local par mot de passe maître (`scrypt` + `HKDF-SHA256` + `AES-256-GCM`) et gérer un historique temporaire en mémoire vive.
 
 ## 2. Fonctionnalités
 
@@ -43,26 +43,27 @@ python main.py
 
 ```text
 Python-Task3-RandomPasswordGenerator/
-├── main.py                  # Point d'entrée de l'application Tkinter
-├── README.md                # Documentation du projet
-├── .gitignore               # Exclusion des fichiers Python compilés/caches
-├── screenshots/             # Dossier dédié aux captures d'écran Windows 11
+├── main.py                      # Point d'entrée de l'application Tkinter
+├── requirements.txt             # Dépendance runtime (cryptography==50.0.0)
+├── requirements-build.txt       # Dépendances de build PyInstaller
+├── RandomPasswordGenerator.spec # Configuration PyInstaller
+├── README.md                    # Documentation du projet
+├── .gitignore                   # Exclusion des fichiers Python compilés/caches
+├── screenshots/                 # Captures d'écran Windows 11
 ├── src/
 │   └── password_generator/
-│       ├── __init__.py      # Exports publics du noyau
-│       ├── config.py        # Constantes, jeux de caractères et PasswordOptions
-│       ├── validator.py     # Validation stricte des paramètres et pools
-│       ├── generator.py     # Génération sécurisée (secrets) et mélange Fisher-Yates
-│       ├── strength.py      # Estimation documentée de la robustesse
-│       ├── history.py       # Historique borné en mémoire (deque maxlen=5)
-│       └── gui.py           # Interface graphique Tkinter
-└── tests/
-    ├── __init__.py
-    ├── test_validator.py
-    ├── test_generator.py
-    ├── test_strength.py
-    ├── test_history.py
-    └── test_gui.py
+│       ├── __init__.py          # Exports publics du noyau
+│       ├── branding.py          # Identité visuelle & icônes
+│       ├── config.py            # Constantes, jeux de caractères et PasswordOptions
+│       ├── validator.py         # Validation stricte des paramètres et pools
+│       ├── generator.py         # Génération sécurisée (secrets) et mélange Fisher-Yates
+│       ├── strength.py          # Estimation documentée de la robustesse
+│       ├── history.py           # Historique borné en mémoire (deque maxlen=5)
+│       ├── themes.py            # Thèmes Clair / Sombre
+│       ├── gui.py               # Interface graphique Tkinter
+│       ├── i18n/                # Localisation FR / EN
+│       └── security/            # Chiffrement local, dérivation de clé et verrouillage
+└── tests/                       # 61 tests unitaires et de sécurité (unittest)
 ```
 
 ## 6. Utilisation de l'application
@@ -83,9 +84,9 @@ L'indicateur s'appuie sur `evaluate_strength()` (`src/password_generator/strengt
 
 ## 8. Précautions de sécurité
 
-- **Ce logiciel n'est pas un gestionnaire de mots de passe** : il ne stocke, ne chiffre et ne synchronise aucun mot de passe.
+- **Ce logiciel n'est pas un gestionnaire de mots de passe** : les mots de passe générés ne sont ni stockés sur disque ni synchronisés dans le cloud (l'historique reste uniquement en mémoire vive).
+- **Données locales de verrouillage** : seul l'état de sécurité lié au mot de passe maître local est chiffré localement (`scrypt` + `HKDF-SHA256` + `AES-256-GCM`) ; les préférences non sensibles (`theme`, `language`, `auto_lock_minutes`) sont enregistrées dans `%LOCALAPPDATA%\PasswordGenerator\preferences.json`.
 - **Presse-papiers Windows** : la copie utilise le presse-papiers système. Sous Windows 11, l'historique du presse-papiers (`Win+V`), s'il est activé, peut conserver le mot de passe copié après la fermeture de l'application.
-- **Zéro persistance** : aucun fichier, aucune base de données et aucun log ne contient de mot de passe.
 
 ## 9. Exécution des tests
 
