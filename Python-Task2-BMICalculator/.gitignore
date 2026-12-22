@@ -34,3 +34,7 @@ data/safety_backups/
 *.bak
 .DS_Store
 Thumbs.db
+
+# PyInstaller build artifacts
+build/
+dist/

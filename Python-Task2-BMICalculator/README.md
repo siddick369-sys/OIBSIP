@@ -34,6 +34,12 @@
   - Switch between **Light** and **Dark** themes immediately from the header **Appearance** selector without restarting.
   - Updates all Tkinter cards, KPI tiles, Treeview tables, inputs, buttons, and embedded Matplotlib charts in place.
   - Theme preference is persisted locally in `config/settings.json` (separate from SQLite user data). Missing, unreadable, or corrupted `settings.json` safely falls back to `light`. PDF exports remain print-friendly regardless of UI theme.
+- **Bilingual Interface — Français / English (`app/i18n.py`)**:
+  - Full French (`fr`, default on first launch) and English (`en`) localization across all UI labels, BMI categories, validation/error dialogs, Matplotlib charts, and CSV/PDF exports.
+  - Live `Français | English` selector in the header switches language immediately without restarting and without losing typed measurements, active profile, current BMI result, or displayed history.
+  - Language preference is persisted atomically alongside theme in `config/settings.json` (`{"theme": "...", "language": "fr"}`).
+- **Brand Identity & Startup Splash Screen (`app/splash.py`, `assets/`)**:
+  - Custom minimalist logo (`assets/logo.png`), Windows icon (`assets/logo.ico`), and non-blocking startup splash screen (`assets/splash.png`, **BMI Calculator 2.0 — Personal BMI Tracking**).
 - **Input Validation**: Rejects empty fields, non-numeric text, negative values, zero values, non-finite values (`inf`/`nan`), and out-of-range measurements with clear warning dialogs.
 - **Multi-User Profile Management**: Create named profiles (Unicode-supported, whitespace-normalized, duplicate-protected) and switch between profiles seamlessly.
 - **Persistent SQLite History**: Stores profiles and measurements in `data/bmi_calculator.db` with `PRAGMA foreign_keys = ON` and parameterized SQL queries.
@@ -52,12 +58,18 @@
 ```text
 Python-Task2-BMICalculator/
 ├── main.py
+├── BMI-Calculator.spec
 ├── requirements.txt
 ├── README.md
 ├── .gitignore
+├── assets/
+│   ├── logo.ico
+│   ├── logo.png
+│   └── splash.png
 ├── app/
 │   ├── __init__.py
 │   ├── analytics_service.py
+│   ├── app_paths.py
 │   ├── backup_service.py
 │   ├── bmi_calculator.py
 │   ├── chart_service.py
@@ -65,6 +77,9 @@ Python-Task2-BMICalculator/
 │   ├── export_service.py
 │   ├── gui.py
 │   ├── history_service.py
+│   ├── i18n.py
+│   ├── settings_store.py
+│   ├── splash.py
 │   ├── theme_manager.py
 │   ├── units.py
 │   └── user_service.py
@@ -76,17 +91,22 @@ Python-Task2-BMICalculator/
 │   ├── test_database.py
 │   ├── test_export_service.py
 │   ├── test_history_service.py
+│   ├── test_i18n.py
 │   ├── test_p0_regressions.py
 │   ├── test_p2a_gui.py
 │   ├── test_p2b_gui.py
 │   ├── test_p2c_gui.py
 │   ├── test_p2c_safety_audit.py
 │   ├── test_p2d_gui.py
+│   ├── test_p5_gui.py
+│   ├── test_p5_language_settings.py
 │   ├── test_theme_manager.py
 │   ├── test_units.py
 │   └── test_user_service.py
 ├── docs/
-│   └── architecture.md
+│   ├── architecture.md
+│   ├── p5_release_report.md
+│   └── windows_build_guide.md
 ├── screenshots/
 │   ├── 01_light_dashboard.png
 │   ├── 02_dark_dashboard.png
@@ -127,9 +147,17 @@ Pinned runtime dependency: `matplotlib==3.11.0` (verified on Python 3.11.8). All
 
 ## 9. Application Launch
 
+From source:
+
 ```powershell
 .\.venv\Scripts\python.exe main.py
 ```
+
+Or via the packaged Windows executables (built with PyInstaller; see [docs/windows_build_guide.md](docs/windows_build_guide.md)):
+- **Folder build (`onedir`)**: `dist\BMI-Calculator\BMI-Calculator.exe`
+- **Single-file build (`onefile`)**: `dist\BMI-Calculator.exe`
+
+When launched as a packaged `.exe`, user data (`data/bmi_calculator.db`) and preferences (`config/settings.json`) are stored persistently under `%LOCALAPPDATA%\BMI-Calculator\`. Because the executable is unsigned, Windows Defender SmartScreen may display an *"Unknown publisher"* warning on first launch on another PC; verify the SHA-256 checksum in [docs/p5_release_report.md](docs/p5_release_report.md) and choose **More info → Run anyway** if trusted.
 
 ## 10. Test Execution
 

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from app.database import DatabaseManager
 from app.gui import BMICalculatorApp
+from app.i18n import TranslationManager
 
 
 class TestPhase2AGUI(unittest.TestCase):
@@ -15,7 +16,9 @@ class TestPhase2AGUI(unittest.TestCase):
         self.tmp_dir = tempfile.TemporaryDirectory()
         self.db_path = Path(self.tmp_dir.name) / "test_p2a_gui.db"
         self.db = DatabaseManager(self.db_path)
-        self.app = BMICalculatorApp(self.db)
+        self.i18n = TranslationManager(Path(self.tmp_dir.name) / "settings.json")
+        self.i18n.set_language("en", persist=False)
+        self.app = BMICalculatorApp(self.db, translation_manager=self.i18n)
         self.app.withdraw()
 
     def tearDown(self) -> None:

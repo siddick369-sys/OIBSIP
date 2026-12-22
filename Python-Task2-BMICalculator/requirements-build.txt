@@ -1,0 +1,2 @@
+# Build-only dependencies for packaging the Windows executable
+pyinstaller==6.12.0

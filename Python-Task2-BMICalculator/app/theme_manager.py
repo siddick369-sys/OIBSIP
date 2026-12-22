@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import json
 import logging
-import os
 from dataclasses import dataclass
 from pathlib import Path
-from uuid import uuid4
+
+from app.app_paths import get_default_settings_path
+from app.settings_store import load_settings_dict, update_setting
 
 logger = logging.getLogger(__name__)
 
@@ -172,12 +172,6 @@ PALETTES: dict[str, ThemePalette] = {
 }
 
 
-def get_default_settings_path() -> Path:
-    """Return the default path for config/settings.json."""
-    project_root = Path(__file__).resolve().parent.parent
-    return project_root / "config" / "settings.json"
-
-
 class ThemeManager:
     """Manages active theme state, JSON preference persistence, and widget styling."""
 
@@ -221,22 +215,7 @@ class ThemeManager:
 
     def load_preference(self) -> str:
         """Load theme preference from settings.json, falling back safely to 'light'."""
-        if not self.settings_path.exists():
-            self._current_theme = DEFAULT_THEME
-            return self._current_theme
-
-        try:
-            raw = self.settings_path.read_text(encoding="utf-8")
-            data = json.loads(raw)
-        except (OSError, json.JSONDecodeError, ValueError) as exc:
-            logger.warning("Failed to read theme settings (%s); using default 'light'.", type(exc).__name__)
-            self._current_theme = DEFAULT_THEME
-            return self._current_theme
-
-        if not isinstance(data, dict):
-            self._current_theme = DEFAULT_THEME
-            return self._current_theme
-
+        data = load_settings_dict(self.settings_path)
         theme_val = data.get("theme", DEFAULT_THEME)
         if isinstance(theme_val, str) and theme_val.strip().lower() in VALID_THEMES:
             self._current_theme = theme_val.strip().lower()
@@ -245,21 +224,8 @@ class ThemeManager:
         return self._current_theme
 
     def save_preference(self) -> bool:
-        """Persist current theme preference atomically to settings.json without crashing."""
-        tmp_path = self.settings_path.parent / f".settings_{uuid4().hex}.tmp"
-        try:
-            self.settings_path.parent.mkdir(parents=True, exist_ok=True)
-            payload = {"theme": self._current_theme}
-            tmp_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-            os.replace(tmp_path, self.settings_path)
-            return True
-        except OSError as exc:
-            logger.warning("Unable to save theme preference (%s).", type(exc).__name__)
-            try:
-                tmp_path.unlink(missing_ok=True)
-            except OSError:
-                pass
-            return False
+        """Persist current theme preference atomically without overwriting other settings."""
+        return update_setting(self.settings_path, "theme", self._current_theme)
 
     def apply_ttk_styles(self, style) -> None:
         """Configure ttk widget styles for the active theme palette."""

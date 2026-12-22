@@ -11,6 +11,7 @@ from app.database import DatabaseManager
 from app.export_service import export_profile_pdf
 from app.gui import BMICalculatorApp
 from app.history_service import HistoryService
+from app.i18n import TranslationManager
 from app.theme_manager import PALETTES, ThemeManager
 from app.user_service import UserService
 
@@ -25,7 +26,13 @@ class TestPhase2DGUIThemes(unittest.TestCase):
         self.settings_path = self.root / "config" / "settings.json"
         self.db = DatabaseManager(self.db_path)
         self.tm = ThemeManager(self.settings_path)
-        self.app = BMICalculatorApp(self.db, theme_manager=self.tm)
+        self.i18n = TranslationManager(self.settings_path)
+        self.i18n.set_language("en", persist=False)
+        self.app = BMICalculatorApp(
+            self.db,
+            theme_manager=self.tm,
+            translation_manager=self.i18n,
+        )
         self.app.withdraw()
 
     def tearDown(self) -> None:

@@ -13,6 +13,7 @@ from matplotlib.patches import FancyBboxPatch, Rectangle
 
 from app.analytics_service import ProfileAnalytics, compute_profile_analytics
 from app.history_service import BMIRecord
+from app.i18n import TranslationManager
 from app.units import (
     HEIGHT_UNITS,
     WEIGHT_UNITS,
@@ -80,22 +81,26 @@ def export_profile_csv(
     output_path: str | Path,
     weight_unit: str = "kg",
     height_unit: str = "m",
+    i18n: TranslationManager | None = None,
 ) -> Path:
     """Export a single profile's BMI history to a UTF-8 BOM CSV file."""
     _validate_export_inputs(user, records, weight_unit, height_unit)
     analytics = compute_profile_analytics(records)
     target = Path(output_path)
 
-    headers = [
-        "Record ID",
-        "Recorded At (UTC)",
-        f"Weight ({weight_unit})",
-        f"Height ({height_unit})",
-        "BMI",
-        "Category",
-        "Weight Unit",
-        "Height Unit",
-    ]
+    if i18n is not None:
+        headers = i18n.t("csv_headers", w_unit=weight_unit, h_unit=height_unit).split(",")
+    else:
+        headers = [
+            "Record ID",
+            "Recorded At (UTC)",
+            f"Weight ({weight_unit})",
+            f"Height ({height_unit})",
+            "BMI",
+            "Category",
+            "Weight Unit",
+            "Height Unit",
+        ]
 
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -103,6 +108,7 @@ def export_profile_csv(
             writer = csv.writer(handle)
             writer.writerow(headers)
             for rec in analytics.chronological_records:
+                cat_label = i18n.translate_category(rec.category) if i18n else rec.category
                 writer.writerow(
                     [
                         rec.id,
@@ -110,7 +116,7 @@ def export_profile_csv(
                         format_weight(rec.weight_kg, weight_unit),
                         format_height(rec.height_m, height_unit),
                         f"{rec.bmi:.2f}",
-                        rec.category,
+                        cat_label,
                         weight_unit,
                         height_unit,
                     ]
@@ -126,6 +132,7 @@ def _draw_summary_page(
     analytics: ProfileAnalytics,
     generated_at: datetime,
     total_pages: int,
+    i18n: TranslationManager | None = None,
 ) -> Figure:
     """Create Page 1 of the PDF report: header, KPI summary, embedded chart, disclaimer."""
     fig = Figure(figsize=(8.27, 11.69), dpi=150)
@@ -144,7 +151,7 @@ def _draw_summary_page(
     canvas_ax.text(
         0.085,
         0.923,
-        "BMI Health Report",
+        i18n.t("pdf_title") if i18n else "BMI Health Report",
         color="#FFFFFF",
         fontsize=18,
         fontweight="bold",
@@ -153,17 +160,18 @@ def _draw_summary_page(
     canvas_ax.text(
         0.085,
         0.892,
-        f"Profile: {user.name}",
+        i18n.t("pdf_profile", name=user.name) if i18n else f"Profile: {user.name}",
         color="#CBD5E1",
         fontsize=10.5,
         va="center",
     )
     period_start = _format_ts(analytics.chronological_records[0].recorded_at)[:10]
     period_end = _format_ts(analytics.chronological_records[-1].recorded_at)[:10]
+    ts_str = generated_at.strftime("%Y-%m-%d %H:%M")
     canvas_ax.text(
         0.915,
         0.920,
-        f"Generated: {generated_at.strftime('%Y-%m-%d %H:%M UTC')}",
+        i18n.t("pdf_generated", ts=ts_str) if i18n else f"Generated: {ts_str} UTC",
         color="#E2E8F0",
         fontsize=9,
         ha="right",
@@ -172,7 +180,7 @@ def _draw_summary_page(
     canvas_ax.text(
         0.915,
         0.892,
-        f"Period: {period_start} to {period_end}",
+        i18n.t("pdf_period", start=period_start, end=period_end) if i18n else f"Period: {period_start} to {period_end}",
         color="#CBD5E1",
         fontsize=9,
         ha="right",
@@ -183,21 +191,37 @@ def _draw_summary_page(
     canvas_ax.text(
         0.06,
         0.842,
-        "Statistical Summary",
+        i18n.t("pdf_summary") if i18n else "Statistical Summary",
         color="#0F172A",
         fontsize=12.5,
         fontweight="bold",
     )
 
+    cat_text = (
+        i18n.translate_category(str(analytics.latest_category))
+        if i18n
+        else str(analytics.latest_category)
+    )
+    t7_text = (
+        analytics.trend_7d.status_text
+        if analytics.trend_7d.has_sufficient_data
+        else (i18n.t("insufficient_data") if i18n else "Insufficient data")
+    )
+    t30_text = (
+        analytics.trend_30d.status_text
+        if analytics.trend_30d.has_sufficient_data
+        else (i18n.t("insufficient_data") if i18n else "Insufficient data")
+    )
+
     kpi_items = [
-        ("Measurements", str(analytics.measurement_count)),
-        ("Current BMI", f"{analytics.latest_bmi:.2f}"),
-        ("Current Category", str(analytics.latest_category)),
-        ("Average BMI", f"{analytics.average_bmi:.2f}"),
-        ("Minimum BMI", f"{analytics.min_bmi:.2f}"),
-        ("Maximum BMI", f"{analytics.max_bmi:.2f}"),
-        ("7-Day Trend", analytics.trend_7d.status_text),
-        ("30-Day Trend", analytics.trend_30d.status_text),
+        (i18n.t("kpi_measurements") if i18n else "Measurements", str(analytics.measurement_count)),
+        (i18n.t("kpi_current_bmi") if i18n else "Current BMI", f"{analytics.latest_bmi:.2f}"),
+        (i18n.t("col_category") if i18n else "Current Category", cat_text),
+        (i18n.t("kpi_average_bmi") if i18n else "Average BMI", f"{analytics.average_bmi:.2f}"),
+        (i18n.t("pdf_min_bmi") if i18n else "Minimum BMI", f"{analytics.min_bmi:.2f}"),
+        (i18n.t("pdf_max_bmi") if i18n else "Maximum BMI", f"{analytics.max_bmi:.2f}"),
+        (i18n.t("kpi_trend_7d") if i18n else "7-Day Trend", t7_text),
+        (i18n.t("kpi_trend_30d") if i18n else "30-Day Trend", t30_text),
     ]
 
     box_w = 0.205
@@ -242,7 +266,7 @@ def _draw_summary_page(
     canvas_ax.text(
         0.06,
         0.630,
-        f"BMI Evolution — {user.name}",
+        i18n.t("chart_title_user", name=user.name) if i18n else f"BMI Evolution — {user.name}",
         color="#0F172A",
         fontsize=12.5,
         fontweight="bold",
@@ -255,9 +279,30 @@ def _draw_summary_page(
     bmis = [r.bmi for r in records]
     x_labels = [_format_short_ts(r.recorded_at) for r in records]
 
-    chart_ax.axhline(18.5, color="#3B82F6", linestyle="--", linewidth=1.0, alpha=0.85, label="Underweight (<18.5)")
-    chart_ax.axhline(25.0, color="#16A34A", linestyle="--", linewidth=1.0, alpha=0.85, label="Overweight (25.0)")
-    chart_ax.axhline(30.0, color="#DC2626", linestyle="--", linewidth=1.0, alpha=0.85, label="Obese (30.0)")
+    chart_ax.axhline(
+        18.5,
+        color="#3B82F6",
+        linestyle="--",
+        linewidth=1.0,
+        alpha=0.85,
+        label=i18n.t("chart_leg_under") if i18n else "Underweight (<18.5)",
+    )
+    chart_ax.axhline(
+        25.0,
+        color="#16A34A",
+        linestyle="--",
+        linewidth=1.0,
+        alpha=0.85,
+        label=i18n.t("chart_leg_over") if i18n else "Overweight (25.0)",
+    )
+    chart_ax.axhline(
+        30.0,
+        color="#DC2626",
+        linestyle="--",
+        linewidth=1.0,
+        alpha=0.85,
+        label=i18n.t("chart_leg_obese") if i18n else "Obese (30.0)",
+    )
     chart_ax.plot(
         x_pos,
         bmis,
@@ -268,7 +313,7 @@ def _draw_summary_page(
         markerfacecolor="#2563EB",
         markeredgecolor="#FFFFFF",
         markeredgewidth=1.0,
-        label="Recorded BMI",
+        label=i18n.t("chart_leg_recorded") if i18n else "Recorded BMI",
         zorder=4,
     )
     if len(records) <= 12:
@@ -295,7 +340,7 @@ def _draw_summary_page(
         chart_ax.set_xticks(ticks)
         chart_ax.set_xticklabels([x_labels[i] for i in ticks], fontsize=7.5)
 
-    chart_ax.set_ylabel("BMI (kg/m²)", fontsize=9, color="#334155")
+    chart_ax.set_ylabel(i18n.t("chart_ylabel") if i18n else "BMI (kg/m²)", fontsize=9, color="#334155")
     chart_ax.set_ylim(max(0.0, min(min(bmis), 16.0) - 2.0), max(max(bmis), 32.0) + 3.0)
     if len(x_pos) == 1:
         chart_ax.set_xlim(-0.5, 0.5)
@@ -325,7 +370,7 @@ def _draw_summary_page(
     canvas_ax.text(
         0.075,
         0.140,
-        "Avertissement médical / Informational Notice",
+        i18n.t("pdf_disclaimer_title") if i18n else "Avertissement médical / Informational Notice",
         color="#854D0E",
         fontsize=9,
         fontweight="bold",
@@ -334,7 +379,7 @@ def _draw_summary_page(
     canvas_ax.text(
         0.075,
         0.102,
-        MEDICAL_DISCLAIMER_TEXT,
+        i18n.t("pdf_disclaimer_body") if i18n else MEDICAL_DISCLAIMER_TEXT,
         color="#713F12",
         fontsize=8.2,
         va="center",
@@ -345,7 +390,7 @@ def _draw_summary_page(
     canvas_ax.text(
         0.94,
         0.032,
-        f"Page 1 of {total_pages}",
+        i18n.t("pdf_page", page=1, total=total_pages) if i18n else f"Page 1 of {total_pages}",
         color="#64748B",
         fontsize=8.5,
         ha="right",
@@ -360,6 +405,7 @@ def _draw_history_page(
     height_unit: str,
     page_num: int,
     total_pages: int,
+    i18n: TranslationManager | None = None,
 ) -> Figure:
     """Create a paginated history table page for the PDF report."""
     fig = Figure(figsize=(8.27, 11.69), dpi=150)
@@ -374,7 +420,7 @@ def _draw_history_page(
     ax.text(
         0.06,
         0.935,
-        f"BMI Health Report — Measurement History ({user.name})",
+        i18n.t("pdf_history_title", name=user.name) if i18n else f"BMI Health Report — Measurement History ({user.name})",
         color="#0F172A",
         fontsize=12.5,
         fontweight="bold",
@@ -385,11 +431,11 @@ def _draw_history_page(
     col_x = [0.06, 0.34, 0.50, 0.66, 0.78]
     col_w = [0.28, 0.16, 0.16, 0.12, 0.16]
     headers = [
-        "Date & Time (UTC)",
-        f"Weight ({weight_unit})",
-        f"Height ({height_unit})",
-        "BMI",
-        "Category",
+        i18n.t("col_date") if i18n else "Date & Time (UTC)",
+        i18n.t("col_weight", unit=weight_unit) if i18n else f"Weight ({weight_unit})",
+        i18n.t("col_height", unit=height_unit) if i18n else f"Height ({height_unit})",
+        i18n.t("col_bmi") if i18n else "BMI",
+        i18n.t("col_category") if i18n else "Category",
     ]
 
     row_h = 0.029
@@ -419,7 +465,7 @@ def _draw_history_page(
             format_weight(rec.weight_kg, weight_unit),
             format_height(rec.height_m, height_unit),
             f"{rec.bmi:.2f}",
-            rec.category,
+            i18n.translate_category(rec.category) if i18n else rec.category,
         ]
         for cx, val in zip(col_x, cells):
             ax.text(
@@ -434,14 +480,14 @@ def _draw_history_page(
     ax.text(
         0.06,
         0.032,
-        "Informational screening report only — not a medical diagnosis.",
+        i18n.t("pdf_footer_note") if i18n else "Informational screening report only — not a medical diagnosis.",
         color="#64748B",
         fontsize=8,
     )
     ax.text(
         0.94,
         0.032,
-        f"Page {page_num} of {total_pages}",
+        i18n.t("pdf_page", page=page_num, total=total_pages) if i18n else f"Page {page_num} of {total_pages}",
         color="#64748B",
         fontsize=8.5,
         ha="right",
@@ -456,6 +502,7 @@ def export_profile_pdf(
     weight_unit: str = "kg",
     height_unit: str = "m",
     generated_at: datetime | None = None,
+    i18n: TranslationManager | None = None,
 ) -> Path:
     """Export a single profile's BMI analytics, chart, and paginated history to PDF."""
     _validate_export_inputs(user, records, weight_unit, height_unit)
@@ -473,7 +520,7 @@ def export_profile_pdf(
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         with PdfPages(target) as pdf:
-            summary_fig = _draw_summary_page(user, analytics, ref_time, total_pages)
+            summary_fig = _draw_summary_page(user, analytics, ref_time, total_pages, i18n=i18n)
             try:
                 pdf.savefig(summary_fig)
             finally:
@@ -489,6 +536,7 @@ def export_profile_pdf(
                     height_unit,
                     page_num=page_idx + 2,
                     total_pages=total_pages,
+                    i18n=i18n,
                 )
                 try:
                     pdf.savefig(hist_fig)

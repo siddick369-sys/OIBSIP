@@ -6,6 +6,7 @@ from datetime import datetime
 from matplotlib.figure import Figure
 
 from app.history_service import BMIRecord
+from app.i18n import TranslationManager
 from app.theme_manager import PALETTES, ThemePalette
 
 
@@ -33,7 +34,7 @@ def apply_theme_to_figure(fig: Figure, palette: ThemePalette) -> None:
             spine.set_color(palette.chart_spine)
 
         for line in ax.get_lines():
-            if line.get_label() == "Recorded BMI":
+            if line.get_gid() == "recorded_bmi" or line.get_label() in ("Recorded BMI", "IMC enregistré"):
                 line.set_color(palette.chart_line)
                 line.set_markerfacecolor(palette.chart_marker_face)
                 line.set_markeredgecolor(palette.chart_fig_bg)
@@ -57,6 +58,7 @@ def build_bmi_trend_figure(
     user_name: str | None,
     records: list[BMIRecord],
     palette: ThemePalette | None = None,
+    i18n: TranslationManager | None = None,
 ) -> Figure:
     """Build a Matplotlib Figure showing a single user's chronological BMI trend."""
     pal = palette or PALETTES["light"]
@@ -66,17 +68,23 @@ def build_bmi_trend_figure(
     ax.set_facecolor(pal.chart_ax_bg)
 
     if not user_name:
+        msg = (
+            i18n.t("chart_msg_no_profile")
+            if i18n
+            else "No user profile selected.\nCreate or select a profile to track BMI history."
+        )
+        title = i18n.t("chart_title_empty") if i18n else "BMI Evolution"
         ax.text(
             0.5,
             0.5,
-            "No user profile selected.\nCreate or select a profile to track BMI history.",
+            msg,
             ha="center",
             va="center",
             fontsize=9.5,
             color=pal.fg_secondary,
             transform=ax.transAxes,
         )
-        ax.set_title("BMI Evolution", fontsize=10.5, fontweight="bold", color=pal.chart_fg, pad=8)
+        ax.set_title(title, fontsize=10.5, fontweight="bold", color=pal.chart_fg, pad=8)
         ax.set_xticks([])
         ax.set_yticks([])
         for spine in ax.spines.values():
@@ -85,17 +93,23 @@ def build_bmi_trend_figure(
         return fig
 
     if not records:
+        msg = (
+            i18n.t("chart_msg_no_history", name=user_name)
+            if i18n
+            else f"No BMI history yet for {user_name}.\nCalculate and save a measurement to plot your trend."
+        )
+        title = i18n.t("chart_title_user", name=user_name) if i18n else f"BMI Evolution — {user_name}"
         ax.text(
             0.5,
             0.5,
-            f"No BMI history yet for {user_name}.\nCalculate and save a measurement to plot your trend.",
+            msg,
             ha="center",
             va="center",
             fontsize=9.5,
             color=pal.fg_secondary,
             transform=ax.transAxes,
         )
-        ax.set_title(f"BMI Evolution — {user_name}", fontsize=10.5, fontweight="bold", color=pal.chart_fg, pad=8)
+        ax.set_title(title, fontsize=10.5, fontweight="bold", color=pal.chart_fg, pad=8)
         ax.set_xticks([])
         ax.set_yticks([])
         for spine in ax.spines.values():
@@ -107,12 +121,19 @@ def build_bmi_trend_figure(
     bmi_values = [rec.bmi for rec in records]
     x_labels = [_format_timestamp_label(rec.recorded_at) for rec in records]
 
-    # Category threshold reference lines
-    ax.axhline(18.5, color="#3B82F6", linestyle="--", linewidth=1.0, alpha=0.85, label="Underweight (<18.5)")
-    ax.axhline(25.0, color="#16A34A", linestyle="--", linewidth=1.0, alpha=0.85, label="Overweight (25.0)")
-    ax.axhline(30.0, color="#DC2626", linestyle="--", linewidth=1.0, alpha=0.85, label="Obese (30.0)")
+    leg_under = i18n.t("chart_leg_under") if i18n else "Underweight (<18.5)"
+    leg_over = i18n.t("chart_leg_over") if i18n else "Overweight (25.0)"
+    leg_obese = i18n.t("chart_leg_obese") if i18n else "Obese (30.0)"
+    leg_recorded = i18n.t("chart_leg_recorded") if i18n else "Recorded BMI"
+    title = i18n.t("chart_title_user", name=user_name) if i18n else f"BMI Evolution — {user_name}"
+    ylabel = i18n.t("chart_ylabel") if i18n else "BMI (kg/m²)"
 
-    ax.plot(
+    # Category threshold reference lines
+    ax.axhline(18.5, color="#3B82F6", linestyle="--", linewidth=1.0, alpha=0.85, label=leg_under)
+    ax.axhline(25.0, color="#16A34A", linestyle="--", linewidth=1.0, alpha=0.85, label=leg_over)
+    ax.axhline(30.0, color="#DC2626", linestyle="--", linewidth=1.0, alpha=0.85, label=leg_obese)
+
+    line_obj = ax.plot(
         x_positions,
         bmi_values,
         color=pal.chart_line,
@@ -122,9 +143,10 @@ def build_bmi_trend_figure(
         markerfacecolor=pal.chart_marker_face,
         markeredgecolor=pal.chart_fig_bg,
         markeredgewidth=1.2,
-        label="Recorded BMI",
+        label=leg_recorded,
         zorder=4,
-    )
+    )[0]
+    line_obj.set_gid("recorded_bmi")
 
     for idx, val in enumerate(bmi_values):
         ax.annotate(
@@ -138,8 +160,8 @@ def build_bmi_trend_figure(
             fontweight="bold",
         )
 
-    ax.set_title(f"BMI Evolution — {user_name}", fontsize=10.5, fontweight="bold", color=pal.chart_fg, pad=8)
-    ax.set_ylabel("BMI (kg/m²)", fontsize=8.5, color=pal.chart_fg)
+    ax.set_title(title, fontsize=10.5, fontweight="bold", color=pal.chart_fg, pad=8)
+    ax.set_ylabel(ylabel, fontsize=8.5, color=pal.chart_fg)
 
     # Show at most ~5 tick labels to avoid crowding on long histories
     if len(x_positions) <= 5:
